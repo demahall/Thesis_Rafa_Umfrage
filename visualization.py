@@ -12,7 +12,7 @@ Aufgabe 3: gleicher Plot-Typ fuer Acceptance, Usefulness (links) und Satisfactio
 Delta-Plots (RQ1-RQ3, 3 Subplots MM | AC | TR, Delta = after - before pro Person und Kategorie, Mean +- SD + hohle Rauten pro Person):
   - delta_groups_mm/ac/tr.svg : je Konstrukt eine Datei, 4 Gruppen nebeneinander je Kategorie (RQ1, RQ2)
   - delta_media_mm/ac/tr.svg  : je Konstrukt eine Datei, 2x2 Subplots (Gruppe 1-4), Handbook (=Manual) vs. Video (RQ3)
-  - delta_heatmap.png         : zweite Version, Heatmap der Mittel-Deltas
+  - delta_heatmap.svg         : zweite Version, Heatmap der Mittel-Deltas
 
 Plot-Arten (Parameter `kind`, getrennt von den Konstrukten MM/TR/AC):
   - "spaghetti": eine Linie pro Teilnehmer           -> *_spaghetti_groupN.png
@@ -197,7 +197,7 @@ def n_cats(construct):
 
 def plot_delta_groups(df):
     """RQ1/RQ2: pro Konstrukt eine SVG-Datei, Delta pro Material-Variante (Gruppe 1-4), Manual+Video zusammen."""
-    series = [("Group %d" % g, df[df["group"] == g], GROUP_COLORS[g], "o") for g in sorted(df["group"].unique())]
+    series = [("Material Variant %d" % g, df[df["group"] == g], GROUP_COLORS[g], "o") for g in sorted(df["group"].unique())]
     paths = []
     for construct, cname in CONSTRUCTS:
         fig, ax = plt.subplots(figsize=(3.0 * n_cats(construct) + 2.5, 5.2))
@@ -222,10 +222,10 @@ def plot_delta_media(df):
             series = [(MEDIA_LABEL[m], df[(df["group"] == g) & (df["medium"] == m)], st["color"], st["marker"])
                       for m, st in STYLE.items()]
             draw_delta(ax, construct, series,
-                       title="Group %d (Handbook n=%d, Video n=%d)" % (g, len(series[0][1]), len(series[1][1])))
+                       title="Material Variant %d" % g)
         fig.legend(**legend_for([(MEDIA_LABEL[m], df[df["medium"] == m], st["color"], st["marker"])
                                  for m, st in STYLE.items()]))
-        fig.suptitle("Change in %s: Handbook vs. Video per material variant" % cname, fontsize=14, fontweight="bold")
+        fig.suptitle("Change in %s" % cname, fontsize=14, fontweight="bold")
         fig.tight_layout(rect=(0, 0, 1, 0.95))
         path = PLOTS / ("delta_media_%s.svg" % construct.lower())
         fig.savefig(path)
@@ -237,10 +237,10 @@ def plot_delta_media(df):
 def plot_delta_heatmap(df):
     """Zweite Version: Heatmap der Mittel-Deltas, Zeilen = Gruppen und Gruppe x Material, Spalten = 7 Kategorien.
     Farbe pro Spalte symmetrisch um 0 (Skalen der Konstrukte sind verschieden)."""
-    rows = [("Group %d (all)" % g, df[df["group"] == g]) for g in sorted(df["group"].unique())]
+    rows = [("Material Variant %d (all)" % g, df[df["group"] == g]) for g in sorted(df["group"].unique())]
     for g in sorted(df["group"].unique()):
         for m, st in STYLE.items():
-            rows.append(("Group %d %s" % (g, st["label"]), df[(df["group"] == g) & (df["medium"] == m)]))
+            rows.append(("Material Variant %d %s" % (g, st["label"]), df[(df["group"] == g) & (df["medium"] == m)]))
     cats = [(c, n, it) for c, n, it in DELTA_CATS]
     mat = np.array([[person_delta(d, c, it).mean() for c, n, it in cats] for _, d in rows])
     ns = [len(d) for _, d in rows]
@@ -270,8 +270,8 @@ def plot_delta_heatmap(df):
     ax.set_title("Mean change (after - before) per category; colour scaled per column, red = increase, blue = decrease",
                  fontsize=11, pad=48)
     fig.tight_layout()
-    path = PLOTS / "delta_heatmap.png"
-    fig.savefig(path, dpi=150)
+    path = PLOTS / "delta_heatmap.svg"
+    fig.savefig(path)
     plt.close(fig)
     return path
 
