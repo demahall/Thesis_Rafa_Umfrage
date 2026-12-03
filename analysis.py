@@ -3,7 +3,8 @@
 
 Eingabe : output/data_clean.csv (aus preprocessing.py)
 Ausgabe : output/results_descriptive.csv  (alle Kennzahlen, lange Tabelle)
-          output/Auswertung_MM.csv, Auswertung_AC.csv, Auswertung_TR.csv, Auswertung_Demographie.csv
+          output/Auswertung_MM.csv, Auswertung_AC.csv, Auswertung_TR.csv, Auswertung_Demographie.csv,
+          output/Auswertung_Delta.csv (Delta after-before pro Person und Kategorie)
 (Plots: siehe visualization.py)
 Start   : python3 analysis.py
 
@@ -60,6 +61,18 @@ def aggregate(d, construct, t, items):
 def person_score(d, construct, t, items):
     """Person-Mittel ueber die Items, danach M/SD/Min/Max ueber Teilnehmer."""
     return stats(d[[col(construct, t, i) for i in items]].mean(axis=1))
+
+
+# Delta-Ansatz: Kategorien (Konstrukt, Name, Items), Reihenfolge wie in den Delta-Plots
+DELTA_CATS = ([("MM", k, v) for k, v in MM_CAT.items()]
+              + [("AC", k, AC_SUB[k]) for k in ("usefulness", "satisfaction")]
+              + [("TR", k, TR_SUB[k]) for k in ("trust", "distrust")])
+
+
+def person_delta(d, construct, items):
+    """Pro Person: Mittel der Kategorie-Items nach (t2) minus vor (t1)."""
+    s = {t: d[[col(construct, t, i) for i in items]].mean(axis=1) for t in (1, 2)}
+    return s[2] - s[1]
 
 
 def slices(df):
@@ -181,6 +194,23 @@ DEMO_VARS = [
 ]
 
 
+def export_delta(df):
+    """Auswertung_Delta.csv: Delta = after - before pro Person und Kategorie, dann n, M, SD, Min, Max."""
+    rows = []
+    for stype, sname, d in slices(df):
+        for construct, name, items in DELTA_CATS:
+            dl = person_delta(d, construct, items).dropna()
+            st = stats(dl)
+            m1 = d[[col(construct, 1, i) for i in items]].mean(axis=1).mean()
+            m2 = d[[col(construct, 2, i) for i in items]].mean(axis=1).mean()
+            rows.append([stype, sname, construct, name, len(dl), m1, m2, st["M"], st["SD"], st["Min"], st["Max"]])
+    out = pd.DataFrame(rows, columns=["slice_type", "slice", "construct", "category", "n", "M_before", "M_after",
+                                      "M_delta", "SD_delta", "Min_delta", "Max_delta"])
+    out = out.round(3)
+    out.to_csv(OUT / "Auswertung_Delta.csv", index=False, encoding="utf-8")
+    return len(out)
+
+
 def export_demographics(df):
     """Auswertung_Demographie.csv: Haeufigkeit und Prozent je Kategorie (Basis: alle gueltigen Umfragen)."""
     labels = {}
@@ -218,6 +248,7 @@ def main():
     print("Auswertung_Demographie.csv geschrieben")
     print("Auswertung_AC.csv: %d Zeilen" % export_construct(res, "AC", "Auswertung_AC.csv", AC_SUB))
     print("Auswertung_TR.csv: %d Zeilen" % export_construct(res, "TR", "Auswertung_TR.csv", TR_SUB))
+    print("Auswertung_Delta.csv: %d Zeilen" % export_delta(df))
     print("N = %d, Zeilen in results_descriptive.csv: %d" % (len(df), len(res)))
     show = res[(res["slice"] == "alle") & (res["level"] != "item") & (res["method"] == "person_score")]
     print(show[["construct", "name", "M_t1", "SD_t1", "M_t2", "SD_t2", "delta_M"]].to_string(index=False))

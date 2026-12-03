@@ -16,7 +16,7 @@ Status: **Preprocessing fertig** (`preprocessing.py` → `output/data_clean.csv`
 | `preprocessing.py` | Preprocessing-Skript, Start: `python3 preprocessing.py` (Python 3.9, pandas) |
 | `analysis.py` | Deskriptive Auswertung (M, SD, Min, Max), Start: `python3 analysis.py` (pandas, matplotlib) |
 | `visualization.py` | Nur Visualisierung (Rafas Aufgabe 1: MM-Spaghetti-Plot pro Gruppe), Start: `python3 visualization.py` |
-| `output/` | `data_clean.csv`, `sample_table.csv`, `preprocessing_log.txt`, `results_descriptive.csv`, `plots/` |
+| `output/` | `Auswertung_Delta.csv` (Delta-Ansatz, 6.5), `data_clean.csv`, `sample_table.csv`, `preprocessing_log.txt`, `results_descriptive.csv`, `plots/` |
 | `variables_cadstraining-study_2026-11-17_10-34.csv` | Variablenliste: Label, Typ, Fragetext pro Spalte |
 | `values_cadstraining-study_2026-11-17_10-37.csv` | Wertelabels (Code → Bedeutung) |
 | `Archive/` | Original-Exporte (Rohdaten csv/xlsx vom 17.11., Codebook xlsx). Nicht verändern. |
@@ -115,6 +115,18 @@ Alle drei Konstrukte werden über **Gruppe (CADS-Level) × Material (Manual/Vide
 
 Ableitung: Gruppe aus `RG01` (1+2 → 1, 3+4 → 2, 5+6 → 3, 7+8 → 4), Material = ungerade Manual, gerade Video.
 
+### 6.5 Delta-Ansatz (Stand 2026-12-03, mit Rafas Forschungsfragen abgestimmt)
+**Forschungsfragen:** RQ1: Wie verändern sich Mental Model, Trust und Acceptance nach dem Material? RQ2: Unterschiede zwischen den 4 Material-Varianten (Gruppen). RQ3: Unterschiede Handbook (Manual) vs. Video innerhalb jeder Variante.
+**Logik (gepaarter Personen-Ansatz, da dieselben Fragen vorher/nachher):**
+1. Pro Person und Kategorie: Mittel der Kategorie-Items vor (t1) und nach (t2). Gleiche Items wie 6.1–6.3, nach Umkodierung. Es gibt 7 Kategorien: MM Functions, Limitations, Operations; AC Usefulness, Satisfaction; TR Trust, Distrust. Kein Gesamtscore.
+2. **Delta = t2 − t1 (after − before)** pro Person und Kategorie, also 7 Deltas pro Person.
+3. Über die Personen: **n, M, SD (n−1), Min, Max der Deltas.** Min/Max beziehen sich hier auf die Deltas (nicht auf Rohwerte).
+4. Vorzeichen nicht umgedreht: bei Distrust heißt positives Delta **mehr** Distrust (weniger Vertrauen).
+- Mittel der Deltas = `delta_M` der Methode `person_score`. Neu ist die SD der Deltas.
+- Schnitte: gesamt, pro Gruppe, pro Material, pro Gruppe × Material (n = 2–5 in den Zellen, SD dort kaum aussagekräftig). Keine Signifikanztests.
+- Tabelle: `output/Auswertung_Delta.csv` (`analysis.py`, `export_delta`), Spalten n, M_before, M_after, M_delta, SD_delta, Min_delta, Max_delta. Cross-Check am 2026-12-03: alle 105 Zeilen unabhängig aus Rohspalten nachgerechnet, 0 Abweichungen.
+- Plots (`visualization.py`): je 3 Subplots MM | AC | TR mit eigener Delta-Achse, Nulllinie. **Mean = großer gefüllter Marker mit schwarzem Rand, ± SD als Whisker; jede Person = kleine hohle Raute mit leichtem Jitter** (keine Ausreißer-Markierung, es sind alle Einzelwerte). Als **SVG, je Konstrukt eine Datei** (Titel „Change in Mental Model/Acceptance/Trust“, Y-Label „Delta (post-pre)“, graue vertikale Trennlinien zwischen den Kategorien): `delta_groups_mm/ac/tr.svg` (4 Gruppen nebeneinander, Manual+Video zusammen; RQ1/RQ2) und `delta_media_mm/ac/tr.svg` (2×2 Subplots = Gruppe 1–4, Legende dort „Handbook“ statt „Manual“, blau/Punkt vs. Video rot/Quadrat, gemeinsame Y-Achse; RQ3). **Zweite Version:** `delta_heatmap.png` (Mittel-Delta, Zeilen = 4 Gruppen und 8 Gruppe × Material, Spalten = 7 Kategorien, Farbe pro Spalte um 0 skaliert; rot = Anstieg, bei Distrust also mehr Distrust). n steht in der Legende bzw. im Zeilenlabel/Panel, nicht am einzelnen Marker.
+
 ## 7. Offene Punkte / Pending
 1. **MM-Reversal: GEKLÄRT (Rafa, 20.11.):** nur `MM_06` wird umgekehrt. Die anderen als "(reversed)" markierten Items (`09, 10, 13, 15, 21, 22, 24, 27`) hat das Survey-Tool schon umgepolt, **nicht** nochmal umkehren.
 2. **AC-Scoring −2…+2:** erledigt, bestätigt (6.1).
@@ -192,3 +204,4 @@ Ableitung: Gruppe aus `RG01` (1+2 → 1, 3+4 → 2, 5+6 → 3, 7+8 → 4), Mater
 - 2026-11-22 (Visualisierung, Aufgabe 4): `visualization.py` mit Parameter `kind` (Plot-Art getrennt vom Konstrukt): `spaghetti` oder `boxplot`. Boxplot = Mean ± SD („Boxplot ohne Box“) pro Material und Zeitpunkt, Personen-Mittel, Stichproben-SD, Mean pre→post dünn verbunden. Layout, Achsen, Labels, Legende wie bei Spaghetti → `output/plots/{mm,tr,ac}_boxplot_group1–4.png`.
 - 2026-11-22 (Tabellen AC/TR): `analysis.py` erzeugt zusätzlich `output/Auswertung_AC.csv` (132 Zeilen) und `output/Auswertung_TR.csv` (168 Zeilen): Subskalen (Personen-Mittel, wie im Boxplot) und Items, pro Gruppe 1–4, je Material (alle/manual/video), M/SD/Min/Max vorher/nachher, Delta. AC-Items nach Umkodierung (−2…+2).
 - 2026-11-23 (Demographie): `analysis.py` erzeugt `output/Auswertung_Demographie.csv` (Gender, Alter, Fahrleistung, FAS_TWW/Spurwarner/Tempomat/Spurhalte/ACC, Erfahrung; Anzahl und Prozent je Kategorie inkl. „Not answered“, Basis N = 30 gültige Umfragen, Labels aus der Values-Datei).
+- 2026-12-03 (Delta-Ansatz): Per-Person-Delta (after − before) pro Kategorie, abgestimmt mit RQ1–RQ3 (6.5). `analysis.py` → `output/Auswertung_Delta.csv` (105 Zeilen); `visualization.py` → `output/plots/delta_groups_{mm,ac,tr}.svg`, `delta_media_{mm,ac,tr}.svg`, `delta_heatmap.png`. Delta-Mittel stimmen mit `delta_M` aus `results_descriptive.csv` überein.

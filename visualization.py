@@ -9,6 +9,11 @@ Aufgabe 2: gleicher Plot-Typ fuer Trust (links, TR_06-12) und Distrust (rechts, 
 
 Aufgabe 3: gleicher Plot-Typ fuer Acceptance, Usefulness (links) und Satisfaction (rechts), 2x1, Y -2 bis +2.
 
+Delta-Plots (RQ1-RQ3, 3 Subplots MM | AC | TR, Delta = after - before pro Person und Kategorie, Mean +- SD + hohle Rauten pro Person):
+  - delta_groups_mm/ac/tr.svg : je Konstrukt eine Datei, 4 Gruppen nebeneinander je Kategorie (RQ1, RQ2)
+  - delta_media_mm/ac/tr.svg  : je Konstrukt eine Datei, 2x2 Subplots (Gruppe 1-4), Handbook (=Manual) vs. Video (RQ3)
+  - delta_heatmap.png         : zweite Version, Heatmap der Mittel-Deltas
+
 Plot-Arten (Parameter `kind`, getrennt von den Konstrukten MM/TR/AC):
   - "spaghetti": eine Linie pro Teilnehmer           -> *_spaghetti_groupN.png
   - "boxplot"  : nur Mean und SD (Boxplot ohne Box)  -> *_boxplot_groupN.png
@@ -25,10 +30,11 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
-from analysis import AC_SUB, MM_CAT, MM_ALL, TR_SUB, col  # gleiche Item-Definitionen wie in der Auswertung
+from analysis import AC_SUB, DELTA_CATS, MM_CAT, MM_ALL, TR_SUB, col, person_delta  # gleiche Item-Definitionen wie in der Auswertung
 
 BASE = Path(__file__).resolve().parent
 OUT = BASE / "output"
@@ -142,6 +148,134 @@ def plot_ac(df, g, kind="spaghetti"):
     return path
 
 
+# ---- Delta-Plots (RQ1-RQ3): Delta = after - before pro Person und Kategorie ----
+GROUP_COLORS = {1: "#1f77b4", 2: "#ff7f0e", 3: "#2ca02c", 4: "#9467bd"}
+CONSTRUCTS = [("MM", "Mental Model"), ("AC", "Acceptance"), ("TR", "Trust")]
+CAT_LABEL = {"functions": "Functions", "limitations": "Limitations", "operations": "Operations",
+             "usefulness": "Usefulness", "satisfaction": "Satisfaction", "trust": "Trust", "distrust": "Distrust"}
+WIDTH_RATIOS = [3, 2, 2]
+MEDIA_LABEL = {"manual": "Handbook", "video": "Video"}  # Legende der delta_media-Plots
+
+
+def draw_delta(ax, construct, series, title=None):
+    """series: Liste (Label, Teilmenge, Farbe, Marker). Pro Kategorie ein Block je Serie:
+    Mean (grosser gefuellter Marker) +- SD (Whisker); jede Person als kleine hohle Raute (leichter Jitter)."""
+    rng = np.random.RandomState(0)
+    cats = [(n, it) for c, n, it in DELTA_CATS if c == construct]
+    k = len(series)
+    for ci, (name, items) in enumerate(cats):
+        for si, (label, d, color, marker) in enumerate(series):
+            x = ci + (si - (k - 1) / 2) * (0.7 / k)
+            dl = person_delta(d, construct, items).dropna()
+            if len(dl) == 0:
+                continue
+            ax.scatter(x + rng.uniform(-0.06, 0.06, len(dl)), dl, facecolors="none", edgecolors=color, alpha=0.9,
+                       s=26, marker="D", linewidths=1.1, zorder=2)
+            sd = dl.std(ddof=1) if len(dl) > 1 else 0.0
+            ax.errorbar([x], [dl.mean()], yerr=[sd], fmt=marker, color=color, mec="black", mew=1.0, ms=10,
+                        capsize=5, elinewidth=1.8, capthick=1.8, zorder=3)
+    ax.axhline(0, color="black", lw=1)
+    for x in range(len(cats) - 1):  # vertikale Trennlinien zwischen den Kategorien
+        ax.axvline(x + 0.5, color="grey", lw=1, ls="-", alpha=0.7, zorder=1)
+    ax.set_xticks(range(len(cats)))
+    ax.set_xticklabels([CAT_LABEL[n] for n, _ in cats])
+    ax.set_xlim(-0.6, len(cats) - 0.4)
+    ax.grid(True, axis="y", alpha=0.4)
+    ax.set_ylabel("Delta (post-pre)")
+    if title:
+        ax.set_title(title, fontsize=12)
+
+
+def legend_for(series, title=None):
+    return dict(handles=[Line2D([0], [0], color=c, marker=m, mec="black", ls="", ms=9, label="%s (n=%d)" % (lab, len(d)))
+                         for lab, d, c, m in series], loc="upper right", frameon=True, title=title)
+
+
+def n_cats(construct):
+    return sum(1 for c, _, _ in DELTA_CATS if c == construct)
+
+
+def plot_delta_groups(df):
+    """RQ1/RQ2: pro Konstrukt eine SVG-Datei, Delta pro Material-Variante (Gruppe 1-4), Manual+Video zusammen."""
+    series = [("Group %d" % g, df[df["group"] == g], GROUP_COLORS[g], "o") for g in sorted(df["group"].unique())]
+    paths = []
+    for construct, cname in CONSTRUCTS:
+        fig, ax = plt.subplots(figsize=(3.0 * n_cats(construct) + 2.5, 5.2))
+        draw_delta(ax, construct, series)
+        ax.set_title("Change in %s" % cname, fontsize=14, fontweight="bold")
+        ax.legend(**{k: v_ for k, v_ in legend_for(series).items() if k != "loc"}, loc="best")
+        fig.tight_layout()
+        path = PLOTS / ("delta_groups_%s.svg" % construct.lower())
+        fig.savefig(path)
+        plt.close(fig)
+        paths.append(path)
+    return paths
+
+
+def plot_delta_media(df):
+    """RQ3: pro Konstrukt eine SVG-Datei mit 2x2 Subplots (Gruppe 1-4), Manual vs. Video, gemeinsame Y-Achse."""
+    groups = sorted(df["group"].unique())
+    paths = []
+    for construct, cname in CONSTRUCTS:
+        fig, axes = plt.subplots(2, 2, figsize=(5.0 * n_cats(construct) / 2 + 5, 9), sharey=True)
+        for ax, g in zip(axes.ravel(), groups):
+            series = [(MEDIA_LABEL[m], df[(df["group"] == g) & (df["medium"] == m)], st["color"], st["marker"])
+                      for m, st in STYLE.items()]
+            draw_delta(ax, construct, series,
+                       title="Group %d (Handbook n=%d, Video n=%d)" % (g, len(series[0][1]), len(series[1][1])))
+        fig.legend(**legend_for([(MEDIA_LABEL[m], df[df["medium"] == m], st["color"], st["marker"])
+                                 for m, st in STYLE.items()]))
+        fig.suptitle("Change in %s: Handbook vs. Video per material variant" % cname, fontsize=14, fontweight="bold")
+        fig.tight_layout(rect=(0, 0, 1, 0.95))
+        path = PLOTS / ("delta_media_%s.svg" % construct.lower())
+        fig.savefig(path)
+        plt.close(fig)
+        paths.append(path)
+    return paths
+
+
+def plot_delta_heatmap(df):
+    """Zweite Version: Heatmap der Mittel-Deltas, Zeilen = Gruppen und Gruppe x Material, Spalten = 7 Kategorien.
+    Farbe pro Spalte symmetrisch um 0 (Skalen der Konstrukte sind verschieden)."""
+    rows = [("Group %d (all)" % g, df[df["group"] == g]) for g in sorted(df["group"].unique())]
+    for g in sorted(df["group"].unique()):
+        for m, st in STYLE.items():
+            rows.append(("Group %d %s" % (g, st["label"]), df[(df["group"] == g) & (df["medium"] == m)]))
+    cats = [(c, n, it) for c, n, it in DELTA_CATS]
+    mat = np.array([[person_delta(d, c, it).mean() for c, n, it in cats] for _, d in rows])
+    ns = [len(d) for _, d in rows]
+    fig, ax = plt.subplots(figsize=(11, 7.5))
+    cmap, lims = plt.get_cmap("RdBu_r"), []
+    for j in range(mat.shape[1]):
+        lim = np.nanmax(np.abs(mat[:, j])) or 1
+        lims.append(lim)
+        ax.imshow(np.where(np.arange(mat.shape[1]) == j, mat, np.nan)[:, [j]].reshape(-1, 1),
+                  extent=(j - 0.5, j + 0.5, len(rows) - 0.5, -0.5), cmap="RdBu_r", vmin=-lim, vmax=lim, aspect="auto")
+    for i in range(mat.shape[0]):
+        for j in range(mat.shape[1]):
+            r, g_, b, _ = cmap((mat[i, j] / lims[j] + 1) / 2)
+            dark = 0.299 * r + 0.587 * g_ + 0.114 * b < 0.45
+            ax.text(j, i, "%+.2f" % mat[i, j], ha="center", va="center", fontsize=10,
+                    color="white" if dark else "black")
+    ax.set_xlim(-0.5, len(cats) - 0.5)
+    ax.set_ylim(len(rows) - 0.5, -0.5)
+    ax.set_xticks(range(len(cats)))
+    ax.set_xticklabels(["%s\n%s" % (c, CAT_LABEL[n]) for c, n, _ in cats])
+    ax.xaxis.tick_top()
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels(["%s (n=%d)" % (lab, n) for (lab, _), n in zip(rows, ns)])
+    ax.axhline(3.5, color="black", lw=2)
+    for x in (2.5, 4.5):
+        ax.axvline(x, color="black", lw=2)
+    ax.set_title("Mean change (after - before) per category; colour scaled per column, red = increase, blue = decrease",
+                 fontsize=11, pad=48)
+    fig.tight_layout()
+    path = PLOTS / "delta_heatmap.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 def main():
     PLOTS.mkdir(parents=True, exist_ok=True)
     df = pd.read_csv(OUT / "data_clean.csv")
@@ -149,6 +283,9 @@ def main():
         for g in sorted(df["group"].unique()):
             for plot in (plot_mm, plot_tr, plot_ac):
                 print("geschrieben:", plot(df, g, kind))
+    [print("geschrieben:", p) for p in plot_delta_groups(df)]
+    [print("geschrieben:", p) for p in plot_delta_media(df)]
+    print("geschrieben:", plot_delta_heatmap(df))
 
 
 if __name__ == "__main__":
