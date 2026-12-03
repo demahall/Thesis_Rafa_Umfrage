@@ -240,7 +240,7 @@ def plot_delta_heatmap(df):
     rows = [("Material Variant %d (all)" % g, df[df["group"] == g]) for g in sorted(df["group"].unique())]
     for g in sorted(df["group"].unique()):
         for m, st in STYLE.items():
-            rows.append(("Material Variant %d %s" % (g, st["label"]), df[(df["group"] == g) & (df["medium"] == m)]))
+            rows.append(("Material Variant %d %s" % (g, MEDIA_LABEL[m]), df[(df["group"] == g) & (df["medium"] == m)]))
     cats = [(c, n, it) for c, n, it in DELTA_CATS]
     mat = np.array([[person_delta(d, c, it).mean() for c, n, it in cats] for _, d in rows])
     ns = [len(d) for _, d in rows]
