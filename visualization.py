@@ -223,10 +223,16 @@ def plot_delta_media(df):
                       for m, st in STYLE.items()]
             draw_delta(ax, construct, series,
                        title="Material Variant %d" % g)
-        fig.legend(**legend_for([(MEDIA_LABEL[m], df[df["medium"] == m], st["color"], st["marker"])
-                                 for m, st in STYLE.items()]))
+        handles = [Line2D([0], [0], color=st["color"], marker=st["marker"], mec="black", ls="", ms=9,
+                          label="%s (n=%d)" % (MEDIA_LABEL[m], int((df["medium"] == m).sum())))
+                   for m, st in STYLE.items()]
+        for g in groups:  # n pro Material-Variante und Medium (Text-Eintraege ohne Symbol)
+            n_h = int(((df["group"] == g) & (df["medium"] == "manual")).sum())
+            n_v = int(((df["group"] == g) & (df["medium"] == "video")).sum())
+            handles.append(Line2D([], [], ls="", label="Material Variant %d: Handbook n=%d, Video n=%d" % (g, n_h, n_v)))
+        fig.legend(handles=handles, loc="lower center", ncol=2, frameon=True, fontsize=10)
         fig.suptitle("Change in %s" % cname, fontsize=14, fontweight="bold")
-        fig.tight_layout(rect=(0, 0, 1, 0.95))
+        fig.tight_layout(rect=(0, 0.12, 1, 0.95))
         path = PLOTS / ("delta_media_%s.svg" % construct.lower())
         fig.savefig(path)
         plt.close(fig)
